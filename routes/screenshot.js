@@ -36,7 +36,7 @@ router.get('/', function(req, res, next) {
             viewportHeight = parseInt(viewportHeight);
             deviceScaleFactor = parseFloat(deviceScaleFactor);
             
-            browser = await puppeteer.launch({ignoreHTTPSErrors: ignoreHTTPSErrors});
+            browser = await puppeteer.launch({acceptInsecureCerts: ignoreHTTPSErrors});
 
             let page = await browser.newPage();
 
@@ -84,7 +84,8 @@ router.get('/', function(req, res, next) {
                 res.setHeader('content-disposition', 'attachment; filename="' + filename + '"');
             }
 
-            res.send(buffer);
+            /*Base64 is already a string.  Otherwise, Puppeteer may return a Uint8Array, which Express would send as JSON*/
+            res.send(typeof buffer === 'string' ? buffer : Buffer.from(buffer));
         } catch(error) {
             next(createError.isHttpError(error) ? error : createError(425, error));
         } finally {

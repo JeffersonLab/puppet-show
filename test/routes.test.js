@@ -3,10 +3,11 @@ const assert = require('node:assert');
 const http = require('node:http');
 
 /*Stands in for Chrome, so these tests need no browser*/
-let launched, closed, gotoError;
+let launched, closed, gotoError, launchOptions;
 
-const launch = async () => {
+const launch = async options => {
     launched++;
+    launchOptions = options;
     return {
         newPage: async () => ({
             setViewport: async () => {},
@@ -16,8 +17,8 @@ const launch = async () => {
                 }
             },
             emulateMediaType: async () => {},
-            pdf: async () => Buffer.from('pdf'),
-            screenshot: async () => Buffer.from('image')
+            pdf: async () => new Uint8Array(Buffer.from('content')),
+            screenshot: async () => new Uint8Array(Buffer.from('content'))
         }),
         close: async () => {
             closed++;
@@ -41,14 +42,22 @@ test.beforeEach(() => {
     gotoError = null;
 });
 
-const get = (route, url) => fetch(`http://127.0.0.1:${server.address().port}/puppet-show/${route}?url=${encodeURIComponent(url)}`);
+const get = (route, url, options = '') => fetch(`http://127.0.0.1:${server.address().port}/puppet-show/${route}?url=${encodeURIComponent(url)}${options}`);
 
 for (const route of ['pdf', 'screenshot']) {
     test(`${route} renders a page and closes the browser`, async () => {
         const response = await get(route, 'http://example.com/');
         assert.strictEqual(response.status, 200);
-        await response.arrayBuffer();
+        assert.strictEqual(await response.text(), 'content');
         assert.deepStrictEqual([launched, closed], [1, 1]);
+        assert.strictEqual(launchOptions.acceptInsecureCerts, false);
+    });
+
+    test(`${route} accepts invalid certificates only when asked to`, async () => {
+        const response = await get(route, 'https://example.com/', '&ignoreHTTPSErrors=true');
+        assert.strictEqual(response.status, 200);
+        await response.text();
+        assert.strictEqual(launchOptions.acceptInsecureCerts, true);
     });
 
     test(`${route} refuses a URL that is not http or https without starting a browser`, async () => {

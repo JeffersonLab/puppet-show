@@ -42,7 +42,7 @@ http://localhost:3000/puppet-show
 npm i puppet-show
 npm start
 ```
-**Note**: This application runs on the Node.js JavaScript runtime, which can be downloaded [here](https://nodejs.org/en/download/).
+**Note**: This application runs on the Node.js JavaScript runtime, which can be downloaded [here](https://nodejs.org/en/download/).  Version 22.12 or later is required.
 
 ## API
 The URL parameter names for the web service end point __puppet-show/pdf__ and __puppet-show/screenshot__ mirror the option names for the puppeteer print-to-pdf and screenshot functions found [here](https://pptr.dev/api).  The puppet-show web forms can also be used to explore the API.

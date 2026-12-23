@@ -36,7 +36,7 @@ router.get('/', function(req, res, next) {
         try {
             url = checkUrl(url, allowedHosts);
 
-            browser = await puppeteer.launch({ignoreHTTPSErrors: ignoreHTTPSErrors});
+            browser = await puppeteer.launch({acceptInsecureCerts: ignoreHTTPSErrors});
 
             let page = await browser.newPage();
 
@@ -82,7 +82,8 @@ router.get('/', function(req, res, next) {
                 res.setHeader('content-disposition', 'attachment; filename="' + filename + '"');
             }
 
-            res.send(buffer);
+            /*Puppeteer returns a Uint8Array, which Express would send as JSON*/
+            res.send(Buffer.from(buffer));
         } catch(error) {
             next(createError.isHttpError(error) ? error : createError(425, error));
         } finally {
