@@ -8,8 +8,14 @@ on:
     tags-ignore:
       - '**'
 
+permissions:
+  contents: read
+
 jobs:
   release:
+    permissions:
+      # Create the tag and the GitHub release
+      contents: write
     uses: jeffersonlab/nodejs-workflows/.github/workflows/gh-release.yaml@v1
     secrets: inherit
 
