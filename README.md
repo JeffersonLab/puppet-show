@@ -19,7 +19,7 @@ Leverages the [Puppeteer](https://github.com/GoogleChrome/puppeteer) library to 
 ---
 
 ## Overview
-Use this web service to programatically convert web pages to PDF or image.  For example, create a cron job that uses the service to generate a daily report PDF from a web page and then email it.  The HTML form allows you to easily build your request for embedding in an application.  This service should only be installed internally on an intranet and not exposed to the Internet as it can be easily abused and would be a high security risk (For example using a file:// protocol in the URL exposes local files).
+Use this web service to programatically convert web pages to PDF or image.  For example, create a cron job that uses the service to generate a daily report PDF from a web page and then email it.  The HTML form allows you to easily build your request for embedding in an application.  This service should only be installed internally on an intranet and not exposed to the Internet as it can be easily abused and would be a high security risk: it loads whatever web page it is asked to, from the server's own network.  Only http:// and https:// URLs are accepted, and the hosts can be [limited](https://github.com/jeffersonlab/puppet-show#configure).
 
 ## Quick Start with Compose
 1. Grab project
@@ -55,6 +55,12 @@ export PORT=3000
 npm start
 ```
 **Note**: Use the appropriate set environment variable command for your shell; Bash shell shown above.  For C Shell use "setenv PORT 3000", and for Windows use "set PORT 3000".
+
+Set `ALLOWED_HOSTS` to limit the hosts that pages are loaded from.  It is a comma separated list of host names, where a name that starts with a dot also covers its subdomains:
+```bash
+export ALLOWED_HOSTS=www.example.com,.example.org
+```
+Any host is allowed when it is not set.  The limit applies to the page itself, including where it redirects to, but not to the images, scripts, and frames it embeds.
 
 ## Release
 0. Bump the version number in package.json and the two instances in package-lock.json.

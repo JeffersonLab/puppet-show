@@ -11,7 +11,8 @@
     "url": "https://github.com/JeffersonLab/puppet-show.git"
   },
   "scripts": {
-    "start": "node ./bin/www"
+    "start": "node ./bin/www",
+    "test": "node --test"
   },
   "keywords": [
     "pdf-generation",
