@@ -1,7 +1,9 @@
 var createError = require('http-errors'),
 puppeteer = require('puppeteer'),
 express = require('express'),
-router = express.Router();
+{parseAllowedHosts, checkUrl, limitNavigation} = require('../lib/page-url'),
+router = express.Router(),
+allowedHosts = parseAllowedHosts(process.env.ALLOWED_HOSTS);
 
 router.get('/', function(req, res, next) {
         (async() => {
@@ -24,15 +26,22 @@ router.get('/', function(req, res, next) {
             waitUntil = req.query.waitUntil,
             waitForSelector = req.query.waitForSelector || null;
 
+        let browser = null;
+
         try {
+            url = checkUrl(url, allowedHosts);
+
             /*Ensure numbers*/
             viewportWidth = parseInt(viewportWidth);
             viewportHeight = parseInt(viewportHeight);
             deviceScaleFactor = parseFloat(deviceScaleFactor);
             
-            let browser = await puppeteer.launch({ignoreHTTPSErrors: ignoreHTTPSErrors}),
-                page = await browser.newPage();
-                await page.setViewport({width: viewportWidth, height: viewportHeight, deviceScaleFactor: deviceScaleFactor});
+            browser = await puppeteer.launch({ignoreHTTPSErrors: ignoreHTTPSErrors});
+
+            let page = await browser.newPage();
+
+            await limitNavigation(page, allowedHosts);
+            await page.setViewport({width: viewportWidth, height: viewportHeight, deviceScaleFactor: deviceScaleFactor});
 
             await page.goto(url, {waitUntil: waitUntil});
 
@@ -76,10 +85,12 @@ router.get('/', function(req, res, next) {
             }
 
             res.send(buffer);
-
-            await browser.close();
         } catch(error) {
-            next(createError(425, error));
+            next(createError.isHttpError(error) ? error : createError(425, error));
+        } finally {
+            if(browser !== null) {
+                await browser.close().catch(error => console.error('Unable to close browser', error));
+            }
         }
     })();
 });
