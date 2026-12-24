@@ -71,7 +71,69 @@ Any host is allowed when it is not set.  The limit applies to the page itself, i
     - The [Publish docker image](https://github.com/JeffersonLab/container-workflows/blob/main/.github/workflows/docker-publish.yaml) GitHub Action to create a new demo Docker image.
 
 ## Deploy
-The app is deployed at JLab on nodejs9.acc.jlab.org.
+The app is deployed at JLab on nodejs9.acc.jlab.org (RHEL 9), where Apache HTTPD proxies `/puppet-show` to port 3000.  The systemd service `puppet-show` runs it as the user `nodejs`, with the Node.js that [nvm](https://github.com/nvm-sh/nvm) installed for that user.
+
+Each version is installed from npm in a folder of its own, `/opt/puppet-show/<version>`.  The file `/etc/systemd/system/puppet-show.service.d/v4.conf` selects the one that runs, and sets `ALLOWED_HOSTS`:
+```
+[Service]
+WorkingDirectory=/opt/puppet-show/4.0.1
+Environment=PUPPETEER_CACHE_DIR=/opt/puppet-show/4.0.1/chrome
+Environment=ALLOWED_HOSTS=.jlab.org
+ExecStart=
+ExecStart=/opt/nodejs/.nvm/nvm-exec node /opt/puppet-show/4.0.1/node_modules/puppet-show/bin/www
+```
+
+To deploy a new version, run these as root, in one shell:
+
+1. Set the version to install, and the version of Node.js that the service uses (the last `NODE_VERSION` in `systemctl cat puppet-show`):
+```bash
+VERSION=4.0.1
+NODE=22.13.0
+```
+2. Install it beside the running version:
+```bash
+install -d -o nodejs -g nodejs /opt/puppet-show/$VERSION
+runuser -u nodejs -- env HOME=/opt/nodejs NVM_DIR=/opt/nodejs/.nvm NODE_VERSION=$NODE NODE_EXTRA_CA_CERTS=/etc/pki/tls/certs/ca-bundle.crt PUPPETEER_CACHE_DIR=/opt/puppet-show/$VERSION/chrome /opt/nodejs/.nvm/nvm-exec npm install --prefix /opt/puppet-show/$VERSION puppet-show@$VERSION
+```
+3. Check that Chrome was installed too, and has the libraries it needs.  This prints one path, and no `not found` lines:
+```bash
+CHROME=$(find /opt/puppet-show/$VERSION/chrome -type f -name chrome); echo "$CHROME"; ldd "$CHROME" | grep 'not found'
+```
+4. Try it on port 3001 while the old version keeps running, and stop it with Ctrl+C:
+```bash
+runuser -u nodejs -- env -u DISPLAY HOME=/opt/nodejs NVM_DIR=/opt/nodejs/.nvm NODE_VERSION=$NODE NODE_ENV=production PORT=3001 PUPPETEER_CACHE_DIR=/opt/puppet-show/$VERSION/chrome ALLOWED_HOSTS=.jlab.org /opt/nodejs/.nvm/nvm-exec node /opt/puppet-show/$VERSION/node_modules/puppet-show/bin/www
+```
+In a second session, this prints `200 application/pdf`:
+```bash
+curl -s -o /tmp/test.pdf -w '%{http_code} %{content_type}\n' -G http://localhost:3001/puppet-show/pdf --data-urlencode 'url=https://ace.jlab.org/' -d ignoreHTTPSErrors=true
+```
+5. Switch the service to it, then repeat the `curl` command with port 3000:
+```bash
+sed -i "s|/opt/puppet-show/[0-9.]*|/opt/puppet-show/$VERSION|" /etc/systemd/system/puppet-show.service.d/v4.conf
+systemctl daemon-reload && systemctl restart puppet-show && systemctl status puppet-show --no-pager
+```
+
+To go back, set `VERSION` to the old version and repeat step 5.  Remove the old version's folder once you no longer need it.
+
+### Update Node.js
+Each version of Node.js brings its own npm, so this updates both.  Install the newest 22.x beside the current one, as root:
+```bash
+cd /opt/nodejs && runuser -u nodejs -- env HOME=/opt/nodejs NVM_DIR=/opt/nodejs/.nvm bash -c '. "$NVM_DIR/nvm.sh" && nvm install 22'
+```
+Then set `NODE` to the version it installed, and switch the service to it:
+```bash
+NODE=22.24.0
+sed -i -e '/^Environment=NODE_VERSION=/d' -e "/^\[Service\]/a Environment=NODE_VERSION=$NODE" /etc/systemd/system/puppet-show.service.d/v4.conf
+systemctl daemon-reload && systemctl restart puppet-show && systemctl status puppet-show --no-pager
+```
+To go back, repeat this with the old version.
+
+**Note**: Don't update npm on its own.  npm 11 can skip the script that downloads Chrome, and only prints a warning.
+
+### Troubleshooting
+- _Chrome is missing after the install_: npm reports success even if it could not unpack Chrome.  Install `unzip`, remove the new version's folder, and repeat step 2.
+- _nvm says the Node.js version "is not yet installed"_: root's own `NVM_DIR` was used.  Set it as shown above.
+- _The response is a 400 error_: the host in the URL is probably not in `ALLOWED_HOSTS`.  The body of the response gives the reason.
 
 ## See Also
    - [Puppet Show Wiki](https://github.com/jeffersonlab/puppet-show/wiki)
