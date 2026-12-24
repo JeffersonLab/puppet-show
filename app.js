@@ -21,7 +21,8 @@ app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use('/puppet-show', express.static(path.join(__dirname, 'public')));
 
-app.use('/puppet-show/jquery', [express.static(__dirname + '/node_modules/jquery/dist/')]);
+// npm puts jquery beside this package, not inside it, when this package is itself installed from npm
+app.use('/puppet-show/jquery', express.static(path.dirname(require.resolve('jquery'))));
 
 app.use('/', rootRouter);
 app.use('/puppet-show', indexRouter);
